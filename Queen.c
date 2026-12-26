@@ -1,10 +1,5 @@
 #include <stdio.h>
 #include <stdlib.h>
-int K;
-long long count = 0;
-int Matrix[20][20];
-int Mass[20];
-int S[21], Q[21], R[41], L[41];
 void swap(int *a, int *b)
 {
     int temp = *a;
@@ -14,6 +9,7 @@ void swap(int *a, int *b)
 int nextPermutation(int Mass[], int K)
 {
     int i, j;
+    int left, right;
     i = K - 2;
     while (i >= 0 && Mass[i] >= Mass[i + 1])
     {
@@ -29,8 +25,8 @@ int nextPermutation(int Mass[], int K)
         j--;
     }
     swap(&Mass[i], &Mass[j]);
-    int left = i + 1;
-    int right = K - 1;
+    left = i + 1;
+    right = K - 1;
     while (left < right)
     {
         swap(&Mass[left], &Mass[right]);
@@ -39,14 +35,15 @@ int nextPermutation(int Mass[], int K)
     }
     return 1;
 }
-int checkDiagonal()
+int checkDiagonal(int Mass[], int K)
 {
     int i, j;
     for (i = 0; i < K; i++)
     {
         for (j = i + 1; j < K; j++)
         {
-            if (abs(Mass[i] - Mass[j]) == j - i)
+            if (Mass[i] - Mass[j] == j - i ||
+                Mass[j] - Mass[i] == j - i)
             {
                 return 0;
             }
@@ -54,7 +51,7 @@ int checkDiagonal()
     }
     return 1;
 }
-void printMatrix()
+void printMatrix(int **Matrix, int K)
 {
     int i, j;
     for (i = 0; i < K; i++)
@@ -66,15 +63,43 @@ void printMatrix()
         printf("\n");
     }
 }
-void MatrixMethod()
+void MatrixMethod(int K)
 {
     int i, j;
-    count = 0;
+    int hasNext = 1;
+    long long count = 0;
+    int *Mass;
+    int **Matrix;
+    Mass = (int*)malloc(K * sizeof(int));
+    Matrix = (int**)malloc(K * sizeof(int*));
+    if (Mass == NULL || Matrix == NULL)
+    {
+        printf("Memory allocation error!\n");
+        free(Mass);
+        free(Matrix);
+        return;
+    }
+    for (i = 0; i < K; i++)
+    {
+        Matrix[i] = (int*)malloc(K * sizeof(int));
+        if (Matrix[i] == NULL)
+        {
+            printf("Memory allocation error!\n");
+
+            for (j = 0; j < i; j++)
+            {
+                free(Matrix[j]);
+            }
+            free(Matrix);
+            free(Mass);
+            return;
+        }
+    }
     for (i = 0; i < K; i++)
     {
         Mass[i] = i + 1;
     }
-    do
+    while (hasNext)
     {
         for (i = 0; i < K; i++)
         {
@@ -87,21 +112,31 @@ void MatrixMethod()
         {
             Matrix[i][Mass[i] - 1] = 1;
         }
-        if (checkDiagonal())
+        if (checkDiagonal(Mass, K))
         {
             count++;
             printf("\nSolution %lld:\n", count);
-            printMatrix();
+            printMatrix(Matrix, K);
         }
-    } while (nextPermutation(Mass, K));
+        hasNext = nextPermutation(Mass, K);
+    }
     printf("\nTotal number of solutions: %lld\n", count);
+    for (i = 0; i < K; i++)
+    {
+        free(Matrix[i]);
+    }
+    free(Matrix);
+    free(Mass);
 }
-void Queen(int j)
+void Queen(int K, int j, int S[], int Q[],
+           int R[], int L[], long long *count)
 {
     int i, k;
     for (i = 1; i <= K; i++)
     {
-        if (S[i] == 0 && R[j - i + K - 1] == 0 && L[j + i] == 0)
+        if (S[i] == 0 &&
+            R[j - i + K - 1] == 0 &&
+            L[j + i] == 0)
         {
             S[i] = 1;
             R[j - i + K - 1] = 1;
@@ -109,8 +144,8 @@ void Queen(int j)
             Q[j] = i;
             if (j == K)
             {
-                count++;
-                printf("\nSolution %lld: ", count);
+                (*count)++;
+                printf("\nSolution %lld: ", *count);
                 for (k = 1; k <= K; k++)
                 {
                     printf("%d ", Q[k]);
@@ -119,7 +154,7 @@ void Queen(int j)
             }
             else
             {
-                Queen(j + 1);
+                Queen(K, j + 1, S, Q, R, L, count);
             }
             S[i] = 0;
             R[j - i + K - 1] = 0;
@@ -127,9 +162,47 @@ void Queen(int j)
         }
     }
 }
+void KostyukMethod(int K)
+{
+    int i;
+    long long count = 0;
+    int *S;
+    int *Q;
+    int *R;
+    int *L;
+    S = (int*)malloc((K + 1) * sizeof(int));
+    Q = (int*)malloc((K + 1) * sizeof(int));
+    R = (int*)malloc((2 * K + 1) * sizeof(int));
+    L = (int*)malloc((2 * K + 1) * sizeof(int));
+    if (S == NULL || Q == NULL || R == NULL || L == NULL)
+    {
+        printf("Memory allocation error!\n");
+        free(S);
+        free(Q);
+        free(R);
+        free(L);
+        return;
+    }
+    for (i = 0; i <= K; i++)
+    {
+        S[i] = 0;
+        Q[i] = 0;
+    }
+    for (i = 0; i <= 2 * K; i++)
+    {
+        R[i] = 0;
+        L[i] = 0;
+    }
+    Queen(K, 1, S, Q, R, L, &count);
+    printf("\nTotal number of solutions: %lld\n", count);
+    free(S);
+    free(Q);
+    free(R);
+    free(L);
+}
 int main()
 {
-    int i, choice;
+    int K, choice;
     printf("Enter the number of queens (K): ");
     if (scanf("%d", &K) != 1 || K < 1 || K > 20)
     {
@@ -148,24 +221,12 @@ int main()
     if (choice == 1)
     {
         printf("\nMatrix method:\n");
-        MatrixMethod();
+        MatrixMethod(K);
     }
     else if (choice == 2)
     {
         printf("\nKostyuk method:\n");
-        count = 0;
-        for (i = 0; i < 21; i++)
-        {
-            S[i] = 0;
-            Q[i] = 0;
-        }
-        for (i = 0; i < 41; i++)
-        {
-            R[i] = 0;
-            L[i] = 0;
-        }
-        Queen(1);
-        printf("\nTotal number of solutions: %lld\n", count);
+        KostyukMethod(K);
     }
     else
     {
